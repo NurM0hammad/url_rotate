@@ -1,0 +1,121 @@
+{% extends 'rotation/base.html' %}
+
+{% block title %}Dashboard - URL Rotation System{% endblock %}
+
+{% block styles %}
+<style>
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    .table-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .click-chart {
+        height: 300px;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Dashboard</h1>
+
+<div class="row" id="dashboard-stats">
+    <!-- Stats will be loaded dynamically -->
+</div>
+
+<div class="table-container">
+    <h3>URL Groups and Statistics</h3>
+    <div class="table-responsive">
+        <table class="table table-hover" id="urls-table">
+            <thead>
+                <tr>
+                    <th>Group</th>
+                    <th>URL Title</th>
+                    <th>URL</th>
+                    <th>Clicks</th>
+                    <th>Weight</th>
+                    <th>Last Used</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for group in groups %}
+                    {% for url in group.urls.all %}
+                    <tr data-url-id="{{ url.id }}">
+                        <td>{{ group.name }}</td>
+                        <td>{{ url.title|default:"-" }}</td>
+                        <td><a href="{{ url.url }}" target="_blank">{{ url.url|truncatechars:50 }}</a></td>
+                        <td>{{ url.click_count }}</td>
+                        <td>{{ url.weight }}</td>
+                        <td>{{ url.last_used|default:"Never"|date:"Y-m-d H:i:s" }}</td>
+                        <td>
+                            <span class="badge {% if url.is_active %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ url.is_active|yesno:"Active,Inactive" }}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary toggle-status" data-url-id="{{ url.id }}">
+                                <i class="fas fa-power-off"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadStats();
+    
+    $('.toggle-status').click(function() {
+        const urlId = $(this).data('url-id');
+        const row = $(this).closest('tr');
+        const currentBadge = row.find('.badge');
+        const newStatus = currentBadge.text().trim() === 'Active' ? false : true;
+        
+        $.ajax({
+            url: `/api/update-url/${urlId}/`,
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ is_active: newStatus }),
+            success: function() {
+                location.reload();
+            }
+        });
+    });
+});
+
+function loadStats() {
+    {% for group in groups %}
+    $.ajax({
+        url: `/api/stats/{{ group.name }}/`,
+        method: 'GET',
+        success: function(data) {
+            $('#dashboard-stats').append(`
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <h5>${data.group_name}</h5>
+                        <p><i class="fas fa-link"></i> Active URLs: ${data.active_urls}/${data.total_urls}</p>
+                        <p><i class="fas fa-chart-line"></i> Total Clicks: ${data.total_clicks}</p>
+                        <small>Rotation: ${data.rotation_type}</small>
+                    </div>
+                </div>
+            `);
+        }
+    });
+    {% endfor %}
+}
+</script>
+{% endblock %}

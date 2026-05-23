@@ -1,0 +1,143 @@
+{% extends 'rotation/base.html' %}
+
+{% block title %}URL Rotation System - Home{% endblock %}
+
+{% block styles %}
+<style>
+    .group-card {
+        transition: transform 0.3s, box-shadow 0.3s;
+        cursor: pointer;
+    }
+    .group-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    .auto-rotate {
+        animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.6; }
+        100% { opacity: 1; }
+    }
+    .url-display {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-top: 20px;
+        word-break: break-all;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="text-center mb-5">
+            <h1 class="display-4">URL Rotation System</h1>
+            <p class="lead">Automatically rotate between multiple URLs with different strategies</p>
+        </div>
+
+        <div class="row" id="groups-container">
+            {% for group in groups %}
+            <div class="col-md-6 mb-4">
+                <div class="card group-card" data-group="{{ group.name }}" data-rotation="{{ group.rotation_type }}">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-folder"></i> {{ group.name }}
+                            {% if group.rotation_type == 'random' %}
+                                <span class="badge bg-info">Random</span>
+                            {% elif group.rotation_type == 'weighted' %}
+                                <span class="badge bg-warning">Weighted</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Sequential</span>
+                            {% endif %}
+                        </h5>
+                        <p class="card-text">{{ group.description|default:"No description" }}</p>
+                        <button class="btn btn-primary get-url-btn" data-group="{{ group.name }}">
+                            <i class="fas fa-random"></i> Get Random URL
+                        </button>
+                        <button class="btn btn-outline-success auto-rotate-btn" data-group="{{ group.name }}">
+                            <i class="fas fa-play"></i> Auto Rotate
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="alert alert-info">No URL groups found. Please create one in the admin panel.</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div id="url-result" class="url-display" style="display: none;">
+            <h4>Current URL:</h4>
+            <p id="current-url"></p>
+            <button class="btn btn-light" onclick="stopAutoRotate()">
+                <i class="fas fa-stop"></i> Stop Auto Rotate
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let autoRotateInterval = null;
+let currentGroup = null;
+
+$(document).ready(function() {
+    $('.get-url-btn').click(function() {
+        const groupName = $(this).data('group');
+        getNextUrl(groupName);
+    });
+    
+    $('.auto-rotate-btn').click(function() {
+        const groupName = $(this).data('group');
+        startAutoRotate(groupName);
+    });
+});
+
+function getNextUrl(groupName) {
+    $.ajax({
+        url: `/api/next/${groupName}/`,
+        method: 'GET',
+        success: function(data) {
+            $('#current-url').html(`<a href="${data.url}" target="_blank">${data.url}</a>`);
+            $('#url-result').show();
+        },
+        error: function(xhr) {
+            $('#current-url').text(xhr.responseJSON?.error || 'Error fetching URL');
+            $('#url-result').show();
+            setTimeout(() => $('#url-result').fadeOut(), 3000);
+        }
+    });
+}
+
+function startAutoRotate(groupName) {
+    if (autoRotateInterval) {
+        clearInterval(autoRotateInterval);
+    }
+    
+    currentGroup = groupName;
+    getNextUrl(groupName);
+    
+    autoRotateInterval = setInterval(function() {
+        getNextUrl(currentGroup);
+    }, 5000); // Rotate every 5 seconds
+    
+    $('.auto-rotate-btn').html('<i class="fas fa-spinner fa-spin"></i> Rotating...');
+    setTimeout(() => {
+        $('.auto-rotate-btn').html('<i class="fas fa-pause"></i> Auto Rotating...');
+    }, 1000);
+}
+
+function stopAutoRotate() {
+    if (autoRotateInterval) {
+        clearInterval(autoRotateInterval);
+        autoRotateInterval = null;
+        $('.auto-rotate-btn').html('<i class="fas fa-play"></i> Auto Rotate');
+        $('#url-result').fadeOut();
+    }
+}
+</script>
+{% endblock %}

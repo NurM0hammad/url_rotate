@@ -1,0 +1,9 @@
+{% extends 'rotation/base.html' %}
+
+{% block content %}
+<div class="alert alert-warning text-center">
+    <h3>No active URLs found in group "{{ group_name }}"</h3>
+    <p>Please add some URLs to this group in the admin panel.</p>
+    <a href="/admin/rotation/urlgroup/" class="btn btn-primary">Go to Admin</a>
+</div>
+{% endblock %}
